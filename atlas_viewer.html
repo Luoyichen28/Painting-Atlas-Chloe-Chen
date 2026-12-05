@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painting Atlas · Deconstruction</title>
+<style>
+:root{--bg:#d9dcd6;--pn:#eceee9;--tx:#1c211e;--mu:#5b625d;--ac:#2a4fa0;--ar:1.4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:22px 28px 10px}
+h1{font:600 26px/1.2 "Iowan Old Style",Palatino,Georgia,serif;margin:0}
+#meta{margin:2px 0 0;color:var(--mu)}
+.act{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{background:var(--pn);color:var(--tx);border:1px solid #b9beb7;border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit}
+button:hover,.btn:hover{border-color:var(--ac)}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#tri{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:8px 28px}
+@media(max-width:900px){#tri{grid-template-columns:1fr}}
+h2{font:600 15px "Iowan Old Style",Palatino,Georgia,serif;margin:6px 0 8px}
+h2 small{font:12px system-ui;color:var(--mu);margin-left:6px}
+.pan{aspect-ratio:var(--ar);background:var(--pn);border-radius:3px;overflow:hidden;position:relative}
+.pan canvas{display:block;cursor:pointer}
+#c1,#c2{width:100%;height:100%}
+#c2{image-rendering:pixelated}
+#sw{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+#sw i{width:20px;height:20px;border-radius:3px;cursor:pointer;outline:2px solid transparent;outline-offset:1px}
+#sw i.on{outline-color:var(--ac)}
+#ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 24px;padding:18px 28px 8px}
+label.f{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-size:12px}
+label.f b{color:var(--tx);font-weight:600}
+.c{display:flex;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--ac)}
+select{padding:5px;font:inherit;background:var(--pn);border:1px solid #b9beb7;border-radius:6px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 28px 28px;align-items:center}
+#chips span{color:var(--mu)}
+#empty{padding:4px 28px 0;color:var(--mu)}
+body.ready #empty{display:none}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+#board{padding:8px 28px 28px}
+#bwrap{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:16px;align-items:start}
+@media(max-width:900px){#bwrap{grid-template-columns:1fr}}
+#b3{width:100%;aspect-ratio:3/2;background:var(--pn);border-radius:3px;overflow:hidden}
+.bctl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:12px}.bctl label.f{min-width:170px}
+#bl{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}#bl span,#bmsg{color:var(--mu)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="ttl">Painting Atlas</h1><p id="meta"></p></div>
+  <div class="act">
+    <label class="btn">Load files<input id="file" type="file" accept=".json,image/*" multiple hidden></label>
+    <button id="png">Export triptych PNG</button>
+    <button id="glb">Export GLB model</button>
+  </div>
+</header>
+<p id="empty">Search for a painting below, choose one and click Send. Its source, colour blocks and depth cubes will appear here.</p>
+<main id="tri">
+  <section><h2>Source painting<small>Click an object to isolate it</small></h2><div class="pan"><canvas id="c1"></canvas></div></section>
+  <section><h2 id="h2b">Palette colour blocks<small>Click a swatch to see where it appears</small></h2><div class="pan"><canvas id="c2"></canvas></div><div id="sw"></div></section>
+  <section><h2>Depth cubes<small>Nearer areas project toward the viewer</small></h2><div class="pan" id="p3"></div></section>
+</main>
+<div id="ctl">
+  <label class="f">Flat to relief <b></b><input id="rel" type="range" min="0" max="100" value="100"></label>
+  <label class="f">Depth strength <b></b><input id="scl" type="range" min="0.2" max="2.5" step="0.05" value="1"></label>
+  <label class="f">Cube gap <b></b><input id="gap" type="range" min="0.6" max="1" step="0.02" value="0.9"></label>
+  <label class="f">Palette colours <b></b><input id="kk" type="range" min="4" max="24" value="12"></label>
+  <label class="f">Depth layers<select id="lay"><option value="0">Continuous</option><option value="4">4 layers</option><option value="6">6 layers</option></select></label>
+  <label class="f">Build progress <b></b><input id="bld" type="range" min="0" max="100" value="100"></label>
+  <label class="f">Colour view<select id="cm"><option value="0">Palette colours</option><option value="1">True colours</option><option value="2">Depth heatmap</option></select></label>
+  <label class="f">Animation<button id="play">Play build animation</button></label>
+  <label class="f"><span class="c"><input id="bg" type="checkbox" checked> Show background layer</span></label>
+  <label class="f"><span class="c"><input id="par" type="checkbox" checked> Mouse parallax (turn off to drag and rotate)</span></label>
+</div>
+<div id="chips"></div>
+<section id="board"><h2>My board<small id="bcount"></small></h2>
+<div id="bwrap"><div id="b3"></div><div><div id="bl"></div></div></div>
+<div class="bctl"><label class="f">Layer spacing <b></b><input id="bgap" type="range" min="0" max="100" value="50"></label><label class="c"><input type="checkbox" class="lv" data-l="2" checked> Near</label><label class="c"><input type="checkbox" class="lv" data-l="1" checked> Middle</label><label class="c"><input type="checkbox" class="lv" data-l="0" checked> Far</label><label class="f">Colour<select id="bcm"><option value="0">Palette colours</option><option value="1">True colours</option></select></label></div>
+<div class="act" style="margin-top:12px"><button id="badd">Add selection to board</button><button id="bgo" class="on">Integrate and create</button><button id="bclr">Clear board</button></div>
+<p id="bmsg">Select a colour swatch, an object (such as a person), or both, then add it. Pieces are split into near, middle and far layers by depth. You can add from many paintings.</p></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+<script>
+const INJECTED=/*__ATLAS_DATA__*/null;
+const $=id=>document.getElementById(id);
+const S={rel:1,scl:1,gap:.9,k:12,lay:0,bg:true,bld:1,cm:0,par:true,sel:-1,pk:-1};
+let D,gw,gh,N,cols,dep,objs,owner,PAL,LAB,mw,mh,pw,ph,inst=[],img=null,userImg=null,mesh=null,mx=0,my=0,last=0,base=6;
+
+/* ---------- 3D stage ---------- */
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.outputEncoding=THREE.sRGBEncoding;
+$('p3').appendChild(ren.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1.4,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.6));
+const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(1.5,2.5,4);scene.add(sun);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.enabled=false;
+new ResizeObserver(()=>{const b=$('p3').getBoundingClientRect();if(b.width){ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(b.width,b.height);cam.aspect=b.width/b.height;cam.updateProjectionMatrix()}}).observe($('p3'));
+$('p3').addEventListener('pointermove',e=>{const b=$('p3').getBoundingClientRect();mx=(e.clientX-b.left)/b.width*2-1;my=-((e.clientY-b.top)/b.height*2-1);last=performance.now()});
+const rc=new THREE.Raycaster(),mv=new THREE.Vector2();
+ren.domElement.addEventListener('click',e=>{if(!mesh)return;const b=ren.domElement.getBoundingClientRect();mv.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height*2-1));rc.setFromCamera(mv,cam);const h=rc.intersectObject(mesh)[0];pick(h?inst[h.instanceId].o:-1)});
+function loop(t){requestAnimationFrame(loop);if(!D)return;
+  if(S.par){if(performance.now()-last>4000){mx=Math.sin(t/2200)*.6;my=Math.sin(t/3300)*.25}
+    cam.position.x+=(mx*base*.4-cam.position.x)*.06;cam.position.y+=(my*base*.2-cam.position.y)*.06;cam.position.z=base;cam.lookAt(0,0,.2)}
+  else ctl.update();
+  ren.render(scene,cam)}
+requestAnimationFrame(loop);
+
+/* ---------- data ---------- */
+function load(j){
+  const a=j.analysis;
+  if(!a||!a.colors){alert('This JSON has no analysis. Analyze and send this painting again in Painting Atlas.');return}
+  D=j;gw=+a.grid_width;gh=+a.grid_height;N=gw*gh;
+  cols=a.colors.map(c=>c.map(v=>v/255));dep=a.depth.map(Number);
+  objs=(a.objects||[]).map((o,i)=>({i,label:o.label||'object',conf:+o.confidence||0,mask:o.mask||[],med:0,d:0,n:0}));
+  const med=v=>{v.sort((x,y)=>x-y);return v.length?v[v.length>>1]:0};
+  objs.forEach(o=>{const v=[];for(let c=0;c<N;c++)if(o.mask[c])v.push(dep[c]);o.med=med(v)});
+  owner=new Int16Array(N).fill(-1);
+  [...objs].sort((x,y)=>y.med-x.med).forEach(o=>{for(let c=0;c<N;c++)if(o.mask[c]&&owner[c]<0)owner[c]=o.i}); // nearer objects claim shared cells first
+  const used=new Set();owner.forEach(v=>{if(v>=0)used.add(v)});
+  if(used.size<2){ // few or no detected objects: split the painting into three depth bands instead
+    const sd=[...dep].sort((x,y)=>x-y),t1=sd[Math.floor(N/3)],t2=sd[Math.floor(N*2/3)],b0=objs.length;
+    ['Background','Middle ground','Foreground'].forEach((label,k)=>objs.push({i:b0+k,label,conf:0,mask:[],med:0,d:0,n:0,synth:true}));
+    for(let c=0;c<N;c++)if(owner[c]<0)owner[c]=b0+(dep[c]<t1?0:dep[c]<t2?1:2);
+  }
+  objs.forEach(o=>{const v=[];for(let c=0;c<N;c++)if(owner[c]===o.i)v.push(dep[c]);o.n=v.length;o.d=med(v)});
+  const ar=gw/gh;pw=Math.min(3.25,2.8*ar);ph=pw/ar;
+  document.documentElement.style.setProperty('--ar',ar);
+  if(gw>=gh){mw=28;mh=Math.max(16,Math.round(28*gh/gw))}else{mh=28;mw=Math.max(16,Math.round(28*gw/gh))}
+  base=ph*1.12/(2*Math.tan(cam.fov*Math.PI/360));cam.position.set(0,0,base);ctl.target.set(0,0,.2);
+  if(mesh){scene.remove(mesh);mesh.dispose()}
+  mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:.68}),N);
+  scene.add(mesh);
+  S.sel=-1;S.pk=-1;
+  $('ttl').textContent=j.title||'Untitled painting';
+  $('meta').textContent=[j.artist,j.date,a.depth_model].filter(Boolean).join(', ');
+  if(j.image_data)setImage(j.image_data);else if(userImg)setImage(userImg);else img=null;
+  S.bld=0;palette(S.k);refresh();document.body.classList.add('ready');play();
+}
+function setImage(u){userImg=u;const i=new Image();i.onload=()=>{img=i;if(D)drawSource()};i.src=u}
+
+/* Palette: farthest-point init + 8 rounds of k-means + 3×3 majority smoothing (same as the Blender script) */
+function palette(k){
+  const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+  const near=(c,m)=>{let j=0,b=1e9;m.forEach((q,x)=>{const d=d2(c,q);if(d<b){b=d;j=x}});return j};
+  let m=[cols[cols.length>>1]];
+  while(m.length<k){let best=null,bd=-1;for(const c of cols){let md=1e9;for(const q of m)md=Math.min(md,d2(c,q));if(md>bd){bd=md;best=c}}m.push(best)}
+  for(let it=0;it<8;it++){const s=m.map(()=>[0,0,0,0]);
+    for(const c of cols){const j=near(c,m);s[j][0]+=c[0];s[j][1]+=c[1];s[j][2]+=c[2];s[j][3]++}
+    m=m.map((q,x)=>s[x][3]?[s[x][0]/s[x][3],s[x][1]/s[x][3],s[x][2]/s[x][3]]:q)}
+  const lab=cols.map(c=>near(c,m)),sm=lab.slice();
+  for(let r=1;r<gh-1;r++)for(let c=1;c<gw-1;c++){const n=[],cnt={};
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)n.push(lab[(r+dy)*gw+c+dx]);
+    n.forEach(v=>cnt[v]=(cnt[v]||0)+1);let w=n[4],mxn=0;for(const v in cnt)if(cnt[v]>mxn){mxn=cnt[v];w=+v}
+    if(mxn>=5)sm[r*gw+c]=w}
+  PAL=m;LAB=sm;
+}
+
+/* ---------- 2D panels ---------- */
+const rgb=(p,f=1)=>`rgb(${p.map(v=>Math.round(v*255*f))})`;
+const dim=i=>(S.sel>=0&&owner[i]!==S.sel)||(S.pk>=0&&LAB[i]!==S.pk);
+const ramp=t=>{const s=[[.12,.14,.42],[.82,.38,.45],[.98,.85,.30]],u=Math.max(0,Math.min(1,t))*2,i=Math.min(1,Math.floor(u)),f=u-i;return s[i].map((v,k)=>v+(s[i+1][k]-v)*f)};
+const cc=i=>S.cm===1?cols[i]:S.cm===2?ramp(dep[i]):PAL[LAB[i]];
+function drawSource(){
+  const c=$('c1'),x=c.getContext('2d');c.width=900;c.height=Math.round(900*gh/gw);
+  const cw=c.width/gw,ch=c.height/gh;
+  if(img)x.drawImage(img,0,0,c.width,c.height);
+  else for(let i=0;i<N;i++){x.fillStyle=rgb(cols[i]);x.fillRect((i%gw)*cw,((i/gw)|0)*ch,cw+1,ch+1)}
+  x.fillStyle='rgba(20,24,22,.68)';
+  for(let i=0;i<N;i++)if(dim(i))x.fillRect((i%gw)*cw,((i/gw)|0)*ch,cw+1,ch+1);
+}
+function drawBlocks(){
+  const c=$('c2'),x=c.getContext('2d');c.width=mw;c.height=mh;
+  for(let r=0;r<mh;r++)for(let q=0;q<mw;q++){
+    const sr=Math.min(gh-1,Math.round((r+.5)*gh/mh)),sc=Math.min(gw-1,Math.round((q+.5)*gw/mw)),i=sr*gw+sc;
+    x.fillStyle=rgb(cc(i),dim(i)?.25:1);x.fillRect(q,r,1,1)}
+}
+function cellAt(e,c){const b=c.getBoundingClientRect();return Math.min(gh-1,((e.clientY-b.top)/b.height*gh)|0)*gw+Math.min(gw-1,((e.clientX-b.left)/b.width*gw)|0)}
+$('c1').onclick=e=>{if(D)pick(owner[cellAt(e,$('c1'))])};
+$('c2').onclick=e=>{if(D){const l=LAB[cellAt(e,$('c2'))];S.pk=S.pk===l?-1:l;refresh()}};
+
+/* ---------- 3D cubes: same depth rules as blender_gallery.py ---------- */
+const dummy=new THREE.Object3D(),tmp=new THREE.Color();
+function layout(){
+  const cw=pw/gw*S.gap,ch=ph/gh*S.gap,mn=Math.min(cw,ch);
+  const q=d=>S.lay>1?Math.round(d*(S.lay-1))/(S.lay-1):d;
+  inst=[];let n=0;
+  for(let cell=0;cell<N;cell++){
+    const o=owner[cell];if(o<0&&!S.bg)continue;
+    const row=(cell/gw)|0,col=cell%gw,loc=Math.max(0,Math.min(1,dep[cell]));
+    const dd=q(o>=0?objs[o].d*.65+loc*.35:loc);
+    const pr=Math.max(0,Math.min(1,(S.bld-dd*.6)/.4)),e=pr*pr*(3-2*pr);
+    const z=(o>=0?.15+dd*.55:dd*.12)*S.scl*S.rel*e;
+    const sz=mn*(.85+dd*.8*S.rel*e),x=(col+.5)/gw*pw-pw/2,y=(.5-(row+.5)/gh)*ph;
+    inst.push({cell,o,x,y,z,sx:cw,sy:ch,sz});
+    dummy.position.set(x,y,z);dummy.scale.set(cw,ch,sz);dummy.updateMatrix();
+    mesh.setMatrixAt(n,dummy.matrix);
+    tmp.setRGB(...cc(cell)).convertSRGBToLinear();if(dim(cell))tmp.multiplyScalar(.18);
+    mesh.setColorAt(n,tmp);n++;
+  }
+  mesh.count=n;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+}
+
+/* ---------- interaction ---------- */
+function pick(i){S.sel=S.sel===i?-1:i;refresh()}
+function refresh(){$('h2b').firstChild.nodeValue=['Palette colour blocks','True colour blocks','Depth heatmap'][S.cm];drawSource();drawBlocks();layout();
+  const h=$('chips');h.innerHTML='';
+  objs.filter(o=>o.n>0).forEach(o=>{const b=document.createElement('button');b.textContent=`${o.synth?o.label:o.label+' '+o.conf.toFixed(2)} (${o.n} blocks)`;b.className=S.sel===o.i?'on':'';b.onclick=()=>pick(o.i);h.appendChild(b)});
+  if(!h.children.length)h.innerHTML='<span>No recognizable objects detected</span>';
+  const w=$('sw');w.innerHTML='';
+  PAL.forEach((p,i)=>{const e=document.createElement('i');e.style.background=rgb(p);e.className=S.pk===i?'on':'';e.onclick=()=>{S.pk=S.pk===i?-1:i;refresh()};w.appendChild(e)});
+}
+[['rel',v=>v/100],['bld',v=>v/100],['scl',parseFloat],['gap',parseFloat],['lay',parseInt]].forEach(([id,f])=>$(id).oninput=()=>{S[id]=f($(id).value);if(D)layout()});
+$('kk').oninput=()=>{S.k=+$('kk').value;if(D){palette(S.k);S.pk=-1;refresh()}};
+$('cm').onchange=()=>{S.cm=+$('cm').value;if(D)refresh()};
+$('bg').onchange=()=>{S.bg=$('bg').checked;if(D)layout()};
+$('par').onchange=()=>{S.par=$('par').checked;ctl.enabled=!S.par};
+document.querySelectorAll('input[type=range]').forEach(r=>{const u=()=>{const b=r.parentNode.querySelector('b');if(b)b.textContent=r.value};r.addEventListener('input',u);u()});
+
+/* ---------- files & export ---------- */
+async function files(fl){let j=null;for(const f of fl){if(/\.json$/i.test(f.name))j=JSON.parse(await f.text());else setImage(URL.createObjectURL(f))}if(j)load(j)}
+$('file').onchange=e=>files(e.target.files);
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();files(e.dataTransfer.files)});
+const dl=(u,n)=>{const a=document.createElement('a');a.href=u;a.download=n;a.click()};
+const nm=()=>(D.title||'painting').replace(/[^\w\u4e00-\u9fa5-]+/g,'_').slice(0,40);
+
+$('png').onclick=()=>{if(!D)return;
+  ren.render(scene,cam);
+  const W=1800,pad=40,w=(W-pad*4)/3,h=w*gh/gw,H=Math.round(h+pad*2+110),o=document.createElement('canvas');o.width=W;o.height=H;
+  const x=o.getContext('2d');x.fillStyle='#d9dcd6';x.fillRect(0,0,W,H);
+  [[$('c1'),'Source painting'],[$('c2'),$('h2b').firstChild.nodeValue],[ren.domElement,'Depth cubes']].forEach(([cv,t],i)=>{
+    const X=pad+i*(w+pad);x.fillStyle='#eceee9';x.fillRect(X,pad+28,w,h);
+    x.imageSmoothingEnabled=i!==1;x.drawImage(cv,X,pad+28,w,h);
+    x.fillStyle='#1c211e';x.font='600 22px Georgia,serif';x.fillText(t,X,pad+16)});
+  x.font='600 26px Georgia,serif';x.fillText(D.title||'',pad,pad+h+70);
+  x.fillStyle='#5b625d';x.font='18px system-ui,sans-serif';
+  x.fillText([D.artist,D.date].filter(Boolean).join(', ')+`    Palette: ${S.k} colours, depth layers: ${S.lay||'continuous'}`,pad,pad+h+100);
+  dl(o.toDataURL('image/png'),nm()+'_triptych.png')};
+
+$('glb').onclick=()=>{if(!D)return;
+  const b=new THREE.BoxGeometry(1,1,1).toNonIndexed(),P=b.attributes.position,Nn=b.attributes.normal,m=P.count,T=inst.length*m;
+  const pos=new Float32Array(T*3),nor=new Float32Array(T*3),col=new Float32Array(T*3),t=new THREE.Color();
+  inst.forEach((q,i)=>{t.setRGB(...cc(q.cell)).convertSRGBToLinear();
+    for(let v=0;v<m;v++){const k=(i*m+v)*3;
+      pos[k]=P.getX(v)*q.sx+q.x;pos[k+1]=P.getY(v)*q.sy+q.y;pos[k+2]=P.getZ(v)*q.sz+q.z;
+      nor[k]=Nn.getX(v);nor[k+1]=Nn.getY(v);nor[k+2]=Nn.getZ(v);col[k]=t.r;col[k+1]=t.g;col[k+2]=t.b}});
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const me=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68}));me.name='DepthCubes';
+  new THREE.GLTFExporter().parse(me,r=>dl(URL.createObjectURL(new Blob([r],{type:'model/gltf-binary'})),nm()+'_cubes.glb'),{binary:true})};
+
+/* ---------- board: colours picked from different paintings, kept in the browser ---------- */
+const BK='atlas_board';let board=[];try{board=JSON.parse(localStorage.getItem(BK)||'[]')}catch(e){}
+const bsave=()=>{try{localStorage.setItem(BK,JSON.stringify(board,(k,v)=>k[0]==='_'?undefined:v))}catch(e){$('bmsg').textContent='Browser storage is unavailable, so the board cannot be kept.'}};
+const BU=8,bs={gap:.5,show:[1,1,1],cm:0};
+const brn=new THREE.WebGLRenderer({antialias:true,alpha:true});brn.outputEncoding=THREE.sRGBEncoding;$('b3').appendChild(brn.domElement);
+const bsc=new THREE.Scene(),bcam=new THREE.PerspectiveCamera(30,1.5,.1,100);
+bsc.add(new THREE.AmbientLight(0xffffff,.6));const bsun=new THREE.DirectionalLight(0xffffff,.85);bsun.position.set(1.5,2.5,4);bsc.add(bsun);
+let bmesh=null,bmx=0,bmy=0,blast=0;
+new ResizeObserver(()=>{const r=$('b3').getBoundingClientRect();if(r.width){brn.setPixelRatio(Math.min(devicePixelRatio,2));brn.setSize(r.width,r.height);bcam.aspect=r.width/r.height;bcam.updateProjectionMatrix()}}).observe($('b3'));
+$('b3').addEventListener('pointermove',e=>{const r=$('b3').getBoundingClientRect();bmx=(e.clientX-r.left)/r.width*2-1;bmy=-((e.clientY-r.top)/r.height*2-1);blast=performance.now()});
+function bloop(t){requestAnimationFrame(bloop);if(!bmesh)return;
+  if(performance.now()-blast>4000){bmx=Math.sin(t/2200)*.6;bmy=Math.sin(t/3300)*.25}
+  bcam.position.x+=(bmx*1.6-bcam.position.x)*.06;bcam.position.y+=(bmy*.8-bcam.position.y)*.06;bcam.position.z=4.1;bcam.lookAt(0,0,0);brn.render(bsc,bcam)}
+requestAnimationFrame(bloop);
+/* every board piece becomes cubes in a near / middle / far layer; x, y, scale and rotation come from the Compose page */
+function build3(){
+  if(bmesh){bsc.remove(bmesh);bmesh.dispose();bmesh=null}
+  let n=0;board.forEach(p=>n+=p.idx.length);
+  if(!n){brn.render(bsc,bcam);return}
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:.68}),n),d=new THREE.Object3D(),t=new THREE.Color();let m=0;
+  board.forEach((p,pi)=>{
+    const W=p.gw*BU,H=p.gh*BU,sc=p.s??Math.min(1100/W,740/H),X=p.x??600,Y=p.y??400,th=(p.r||0)*Math.PI/180,cs=Math.cos(th),sn=Math.sin(th),u=BU*sc/400;
+    p.idx.forEach((id,k)=>{const L=p.lay?p.lay[k]:1;if(!bs.show[L])return;
+      const ox=(id%p.gw+.5)*BU-W/2,oy=(((id/p.gw)|0)+.5)*BU-H/2;
+      d.position.set((X+sc*(ox*cs-oy*sn)-600)/400,(400-(Y+sc*(ox*sn+oy*cs)))/400,(L-1)*bs.gap+pi*.02);
+      d.rotation.z=-th;d.scale.set(u*.84,u*.84,u*.84);d.updateMatrix();mesh.setMatrixAt(m,d.matrix);
+      const a=bs.cm?p.col:p.pcol;a?t.setRGB(a[3*k]/255,a[3*k+1]/255,a[3*k+2]/255):t.setRGB(...p.pal.map(v=>v/255));
+      t.convertSRGBToLinear();mesh.setColorAt(m,t);m++})});
+  mesh.count=m;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  bmesh=mesh;bsc.add(bmesh)}
+$('bgap').oninput=()=>{bs.gap=$('bgap').value/100;build3()};
+$('bcm').onchange=()=>{bs.cm=+$('bcm').value;build3()};
+document.querySelectorAll('.lv').forEach(c=>c.onchange=()=>{bs.show[+c.dataset.l]=c.checked?1:0;build3()});
+function drawBoard(){
+  $('bcount').textContent=board.length?` ${board.length} piece${board.length>1?'s':''}`:'';
+  const l=$('bl');l.innerHTML=board.length?'':'<span>The board is empty.</span>';
+  board.forEach((p,i)=>{const b=document.createElement('button'),w=document.createElement('i');w.style.cssText=`display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;background:rgb(${p.pal})`;
+    b.append(w,`${p.title} \u00b7 ${p.what||'colour'} \u00d7`);b.title='Remove from board';b.onclick=()=>{board.splice(i,1);bsave();drawBoard()};l.appendChild(b)});
+  build3()}
+$('badd').onclick=()=>{if(!D)return;const msg=t=>{$('bmsg').textContent=t};
+  if(S.pk<0&&S.sel<0){msg('Select a colour swatch, an object (such as a person), or both, first.');return}
+  const sd=[...dep].sort((a,b)=>a-b),t1=sd[Math.floor(N/3)],t2=sd[Math.floor(N*2/3)];
+  const idx=[],col=[],pcol=[],lay=[];
+  for(let i=0;i<N;i++){if((S.pk>=0&&LAB[i]!==S.pk)||(S.sel>=0&&owner[i]!==S.sel))continue;
+    idx.push(i);col.push(...cols[i].map(v=>Math.round(v*255)));pcol.push(...PAL[LAB[i]].map(v=>Math.round(v*255)));lay.push(dep[i]<t1?0:dep[i]<t2?1:2)}
+  if(!idx.length){msg('No blocks match that selection.');return}
+  const pal=S.pk>=0?PAL[S.pk].map(v=>Math.round(v*255)):[0,1,2].map(c=>Math.round(col.filter((_,k)=>k%3===c).reduce((a,b)=>a+b,0)/idx.length));
+  const what=S.sel>=0?objs[S.sel].label+(S.pk>=0?' + colour':''):'colour';
+  board.push({id:Date.now(),title:D.title||'Untitled',what,gw,gh,idx,col,pcol,lay,pal});bsave();drawBoard();
+  msg(`Added ${idx.length} blocks (${what}) from "${D.title||'Untitled'}". Pick another painting to add more.`)};
+$('bclr').onclick=()=>{board=[];bsave();drawBoard()};
+$('bgo').onclick=()=>{let u='/Compose';try{u=new URL('/Compose',window.parent.location.href).href}catch(e){}window.open(u,'_blank')};
+drawBoard();
+
+let anim=0;
+function play(){cancelAnimationFrame(anim);
+  const set=k=>{$('bld').value=k*100;$('bld').dispatchEvent(new Event('input'))};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){set(1);return}
+  const t0=performance.now(),step=t=>{const k=Math.min(1,(t-t0)/4500);set(k);if(k<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
+$('play').onclick=()=>{if(D)play()};
+$('bld').addEventListener('pointerdown',()=>cancelAnimationFrame(anim));
+if(INJECTED)load(INJECTED);
+</script>
+</body>
+</html>

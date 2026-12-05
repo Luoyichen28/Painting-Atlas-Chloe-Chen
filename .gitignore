@@ -1,0 +1,29 @@
+# Python environment and local caches
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Downloaded model weights and exported model files
+models/
+*.pt
+*.pth
+*.safetensors
+
+# Generated runtime data, analysis payloads, and launcher logs
+blender_output/
+
+# Dataset is distributed through OneDrive (or fetched with download_dataset.py)
+data/
+
+# Dataset archive must remain on OneDrive, not in Git history
+Painting_Atlas_OneDrive_Dataset.zip
+
+# Bundled third-party Blender MCP checkout is not required by this application's current JSON handoff
+/tools/blender_mcp/
+
+# Duplicate of pages/Compose.py; Streamlit uses the version under pages/
+/Compose.py
+
+# Temporary diagnostic logs
+*.log
